@@ -2028,11 +2028,14 @@
         }
 
         // ==================== ربط Google Sheets ====================
+   const DEFAULT_GSHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzArl6koV4IIc1UFaRTJ54Th3rT91J2vue_nW1VYoMdXyM40TQBOg3rS6xZSDLTveyokw/exec";
+
         function getGoogleSheetWebhookUrl() {
             try {
-                return (localStorage.getItem(STORAGE_KEYS.WEBHOOK_URL) || "").trim();
+                const saved = (localStorage.getItem(STORAGE_KEYS.WEBHOOK_URL) || "").trim();
+                return saved || DEFAULT_GSHEET_WEBHOOK_URL;
             } catch (e) {
-                return "";
+                return DEFAULT_GSHEET_WEBHOOK_URL;
             }
         }
 
@@ -2044,7 +2047,7 @@
             const inp = document.getElementById("googleSheetWebhookInput");
             const url = (inp ? inp.value : "").trim();
             localStorage.setItem(STORAGE_KEYS.WEBHOOK_URL, url);
-            showToastMessage(url ? "تم حفظ رابط Google Sheets بنجاح." : "تم مسح رابط Google Sheets.", "success");
+            showToastMessage(url ? "تم حفظ رابط Google Sheets بنجاح." : "تمت إعادة الرابط إلى الافتراضي.", "success");
         }
 
         async function syncSessionToGoogleSheet(record) {
@@ -2136,6 +2139,7 @@
                 showToastMessage("حدث خطأ أثناء إرسال الاختبار.", "error");
             }
         }
+           
 
         function getAppsScriptTemplate() {
             return `function doPost(e) {
@@ -2593,6 +2597,7 @@
             if (gameState.stages[2]?.completed) unlocked.add("stage2_master");
             if (gameState.stages[3]?.completed) unlocked.add("stage3_master");
             if (gameState.stars >= 20) unlocked.add("star_collector");
+            
             if (gameState.stages[1]?.completed && gameState.stages[2]?.completed && gameState.stages[3]?.completed) {
                 unlocked.add("grand_champion");
             }
