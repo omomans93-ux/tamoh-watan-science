@@ -3696,6 +3696,76 @@
         window.addEventListener("beforeunload", () => {
             saveCurrentStudentProgress();
         });
+        // ==================== إرسال تلقائي كامل للاستجابات بدون تدخل يدوي ====================
+        (function enableAutomaticFullSheetSync() {
+            if (window.__tamohAutoSyncInstalled) return;
+            window.__tamohAutoSyncInstalled = true;
+
+            let lastSyncFingerprint = "";
+            let lastSyncAt = 0;
+
+            async function triggerFullStudentSync(reason) {
+                try {
+                    if (typeof buildFullStudentReportRecord !== "function") return;
+                    if (typeof syncSessionToGoogleSheet !== "function") return;
+
+                    const record = buildFullStudentReportRecord();
+                    const hasAnswers = Array.isArray(record.answers) && record.answers.length > 0;
+                    const hasName = Boolean((record.studentName || "").trim());
+                    if (!hasName && !hasAnswers) return;
+
+                    const fingerprint = JSON.stringify({
+                        name: record.studentName,
+                        grade: record.grade,
+                        correct: record.correctCount,
+                        wrong: record.wrongCount,
+                        total: record.totalQuestions,
+                        ansLen: (record.answers || []).length,
+                        lastAns: (record.answers || []).slice(-1)[0]?.selectedOption || ""
+                    });
+
+                    const now = Date.now();
+                    if (fingerprint === lastSyncFingerprint && (now - lastSyncAt) < 4000) {
+                        return;
+                    }
+
+                    lastSyncFingerprint = fingerprint;
+                    lastSyncAt = now;
+                    record.syncReason = reason || "auto";
+
+                    await syncSessionToGoogleSheet(record);
+                } catch (e) {
+                    console.warn("Auto sync skipped:", e);
+                }
+            }
+
+            if (typeof window.openSummaryScreen === "function") {
+                const origOpenSummary = window.openSummaryScreen;
+                window.openSummaryScreen = function (...args) {
+                    const res = origOpenSummary.apply(this, args);
+                    triggerFullStudentSync("summary_screen");
+                    return res;
+                };
+            }
+
+            document.addEventListener("click", function (ev) {
+                const btn = ev.target && ev.target.closest("button");
+                if (!btn) return;
+                const txt = (btn.innerText || btn.textContent || "").trim();
+                if (
+                    txt.includes("الانتقال إلى المستوى") ||
+                    txt.includes("عرض التقرير النهائي") ||
+                    txt.includes("إنهاء") ||
+                    txt.includes("إرسال")
+                ) {
+                    setTimeout(() => triggerFullStudentSync("button_action"), 250);
+                }
+            }, true);
+
+            window.addEventListener("pagehide", function () {
+                triggerFullStudentSync("pagehide");
+            });
+        })();
     </script>
 </body>
 </html>
