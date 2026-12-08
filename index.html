@@ -2996,6 +2996,7 @@
 
         // ==================== شاشة التقرير النهائي والنتائج ====================
         function openSummaryScreen() {
+            if (typeof sendStudentProgressNow === "function") { sendStudentProgressNow("open_summary_screen", true); }
             let totalCorrect = 0;
             let totalQuestions = 0;
 
