@@ -2996,7 +2996,24 @@
 
         // ==================== شاشة التقرير النهائي والنتائج ====================
         function openSummaryScreen() {
-            if (typeof sendStudentProgressNow === "function") { sendStudentProgressNow("open_summary_screen", true); }
+          if (typeof sendStudentProgressNow === "function") { sendStudentProgressNow("open_summary_screen", true); }
+try {
+  const _directUrl = (typeof DEFAULT_GSHEET_WEBHOOK_URL === "string" && DEFAULT_GSHEET_WEBHOOK_URL.trim()) ? DEFAULT_GSHEET_WEBHOOK_URL.trim() : "";
+  const _directName = (typeof getParticipantDisplayName === "function" ? getParticipantDisplayName() : "") || "تجربة_جوال";
+  if (_directUrl) {
+    fetch(_directUrl, {
+      method: "POST",
+      mode: "no-cors",
+      keepalive: true,
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        studentName: String(_directName).trim() || "تجربة_جوال",
+        source: "direct_summary_mobile",
+        timestamp: new Date().toISOString()
+      })
+    });
+  }
+} catch (_e) {}
             let totalCorrect = 0;
             let totalQuestions = 0;
 
