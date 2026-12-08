@@ -3916,39 +3916,46 @@
                 reason: forceSend ? reason : "normal"
             });
 
-            if (!forceSend && sig === lastSentKey) return;
-            lastSentKey = sig;
-            payload.source = reason || "mobile_stage_sync";
+    if (!forceSend && sig === lastSentKey) return;
+        payload.source = reason || "mobile_stage_sync";
 
-            await fetch(url, {
-                method: "POST",
-                mode: "no-cors",
-                keepalive: true,
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            });
-        } catch (err) {
-            console.warn("Student sync error:", err);
+        if (reason === "pagehide" && navigator.sendBeacon) {
+          try {
+            const blob = new Blob([JSON.stringify(payload)], { type: "text/plain;charset=utf-8" });
+            navigator.sendBeacon(url, blob);
+          } catch (e) {}
         }
+
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        lastSentKey = sig;
+      } catch (err) {
+        console.warn("Student sync error:", err);
+      }
     }
 
     document.addEventListener("click", function (e) {
-        const target = e.target && e.target.closest("button, [role='button'], label");
-        if (!target) return;
-        const txt = ((target.innerText || target.textContent || "") + " " + (target.id || "")).toLowerCase();
-        const isStageFinish = txt.includes("إنهاء") || txt.includes("إرسال") || txt.includes("تقرير") || txt.includes("التالي") || txt.includes("مرحلة") || txt.includes("نتيجة");
-        setTimeout(() => sendStudentProgressNow(isStageFinish ? "stage_complete" : "click", isStageFinish), 500);
+      const target = e.target && e.target.closest("button, [role='button'], label");
+      if (!target) return;
+      const txt = ((target.innerText || target.textContent || "") + " " + (target.id || "")).toLowerCase();
+      const isStageFinish = txt.includes("إنهاء") || txt.includes("إرسال") || txt.includes("تقرير") || txt.includes("التالي") || txt.includes("مرحلة") || txt.includes("نتيجة");
+      setTimeout(() => sendStudentProgressNow(isStageFinish ? "stage_complete" : "click", Boolean(isStageFinish)), 150);
     }, true);
 
     document.addEventListener("change", function (e) {
-        if (e.target && e.target.matches("input, select, textarea")) {
-            setTimeout(() => sendStudentProgressNow("change", false), 500);
-        }
+      if (e.target && e.target.matches("input, select, textarea")) {
+        setTimeout(() => sendStudentProgressNow("change", false), 200);
+      }
     }, true);
 
     window.addEventListener("pagehide", function () {
-        sendStudentProgressNow("pagehide", true);
+      sendStudentProgressNow("pagehide", true);
     });
-})();
+  })();
 </script>  
         
