@@ -3767,5 +3767,179 @@
             });
         })();
     </script>
+    <script>
+(function bindDirectStudentAnswerSync() {
+    if (window.__tamohDirectAnswerSyncBound) return;
+    window.__tamohDirectAnswerSyncBound = true;
+
+    let lastSentSignature = "";
+
+    function getSheetUrlSafe() {
+        if (typeof getGoogleSheetWebhookUrl === "function") {
+            const u = (getGoogleSheetWebhookUrl() || "").trim();
+            if (u) return u;
+        }
+        if (typeof DEFAULT_GSHEET_WEBHOOK_URL === "string" && DEFAULT_GSHEET_WEBHOOK_URL.trim()) {
+            return DEFAULT_GSHEET_WEBHOOK_URL.trim();
+        }
+        const inputEl = document.querySelector('input[placeholder*="script.google.com"], input[id*="sheet" i], input[id*="webhook" i]');
+        return inputEl ? (inputEl.value || "").trim() : "";
+    }
+
+    function getStudentInfoSafe() {
+        let name = "";
+        let grade = "";
+
+        if (typeof getParticipantDisplayName === "function") {
+            try { name = (getParticipantDisplayName() || "").trim(); } catch (e) {}
+        }
+        if (typeof getParticipantGradeText === "function") {
+            try { grade = (getParticipantGradeText() || "").trim(); } catch (e) {}
+        }
+
+        if (!name && typeof gameState === "object" && gameState) {
+            name = (gameState.studentName || gameState.playerName || gameState.name || "").trim();
+        }
+        if (!grade && typeof gameState === "object" && gameState) {
+            grade = (gameState.grade || gameState.className || "").trim();
+        }
+
+        if (!name || !grade) {
+            const inputs = Array.from(document.querySelectorAll("input, select"));
+            for (const el of inputs) {
+                const val = (el.value || "").trim();
+                if (!val) continue;
+                const hint = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "") + " " + (el.ariaLabel || "")).toLowerCase();
+                if (!name && (hint.includes("name") || hint.includes("اسم") || hint.includes("طالبة"))) {
+                    name = val;
+                }
+                if (!grade && (hint.includes("grade") || hint.includes("class") || hint.includes("صف") || hint.includes("فرقة"))) {
+                    grade = val;
+                }
+            }
+        }
+
+        return {
+            studentName: name || "طالبة",
+            grade: grade || ""
+        };
+    }
+
+    function collectAnswersSafe() {
+        const list = [];
+        let correct = 0;
+        let wrong = 0;
+
+        if (typeof gameState === "object" && gameState && gameState.stages) {
+            Object.keys(gameState.stages).forEach((stageKey) => {
+                const stageObj = gameState.stages[stageKey];
+                if (stageObj && Array.isArray(stageObj.answers)) {
+                    stageObj.answers.forEach((ans, idx) => {
+                        const ok = Boolean(ans.isCorrect);
+                        if (ok) correct++;
+                        else wrong++;
+                        list.push({
+                            stageNum: stageKey,
+                            stageTitle: (typeof STAGE_TITLES === "object" && STAGE_TITLES[stageKey]) ? STAGE_TITLES[stageKey] : ("المرحلة " + stageKey),
+                            questionNumber: idx + 1,
+                            questionText: ans.questionText || ans.question || ("سؤال " + (idx + 1)),
+                            selectedOption: ans.selectedOption || ans.chosen || ans.answer || "",
+                            correctOption: ans.correctOption || ans.correct || "",
+                            isCorrect: ok,
+                            statusAr: ok ? "صحيحة" : "خاطئة",
+                            skill: ans.skill || ""
+                        });
+                    });
+                }
+            });
+        }
+
+        return { list, correct, wrong };
+    }
+
+    async function sendStudentProgressNow(reason) {
+        try {
+            const url = getSheetUrlSafe();
+            if (!url) return;
+
+            const info = getStudentInfoSafe();
+            const collected = collectAnswersSafe();
+            const total = collected.list.length;
+            const pct = total > 0 ? Math.round((collected.correct / total) * 100) : 0;
+
+            let payload = null;
+            if (typeof buildFullStudentReportRecord === "function") {
+                try {
+                    const built = buildFullStudentReportRecord();
+                    if (built && typeof built === "object") {
+                        payload = Object.assign({}, built);
+                        if (!payload.studentName || payload.studentName === "طالبة تجريبية") {
+                            payload.studentName = info.studentName;
+                        }
+                        if (info.grade && !payload.grade) {
+                            payload.grade = info.grade;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (!payload) {
+                payload = {
+                    id: "STU_" + Date.now(),
+                    timestamp: new Date().toLocaleString("ar-BH"),
+                    isoDate: new Date().toISOString(),
+                    playMode: (typeof gameState === "object" && gameState && gameState.playMode) ? gameState.playMode : "solo",
+                    studentName: info.studentName,
+                    grade: info.grade,
+                    stageNum: "LIVE",
+                    stageTitle: total > 0 ? "إجابة طالبة مباشرة" : "دخول طالبة",
+                    correctCount: collected.correct,
+                    wrongCount: collected.wrong,
+                    totalQuestions: total,
+                    percentage: pct,
+                    starsEarned: (typeof gameState === "object" && gameState && typeof gameState.stars === "number") ? gameState.stars : 0,
+                    xpEarned: (typeof gameState === "object" && gameState && typeof gameState.xp === "number") ? gameState.xp : 0,
+                    correctAnswersSummary: collected.list.filter(x => x.isCorrect).map(x => "س" + x.questionNumber + ": " + x.selectedOption).join(" | "),
+                    wrongAnswersSummary: collected.list.filter(x => !x.isCorrect).map(x => "س" + x.questionNumber + ": " + x.selectedOption + " / الصح: " + x.correctOption).join(" | "),
+                    answers: collected.list
+                };
+            }
+
+            const sig = JSON.stringify({
+                name: payload.studentName,
+                grade: payload.grade,
+                correct: payload.correctCount,
+                wrong: payload.wrongCount,
+                total: payload.totalQuestions
+            });
+
+            if (sig === lastSentSignature) return;
+            lastSentSignature = sig;
+            payload.source = reason || "student_answer";
+
+            await fetch(url, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+            });
+        } catch (err) {
+            console.warn("Student sync error:", err);
+        }
+    }
+
+    document.addEventListener("click", function (e) {
+        const target = e.target && e.target.closest("button, [role='button'], label");
+        if (!target) return;
+        setTimeout(() => sendStudentProgressNow("click"), 450);
+    }, true);
+
+    document.addEventListener("change", function (e) {
+        if (e.target && e.target.matches("input, select, textarea")) {
+            setTimeout(() => sendStudentProgressNow("change"), 450);
+        }
+    }, true);
+})();
+</script>
 </body>
 </html>
