@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-    
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -2557,7 +2556,7 @@
                         <div class="flex flex-col gap-2">
                             ${nextStageNum ? `<button type="button" onclick="openStagePlay(${nextStageNum})" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition"><i class="fa-solid fa-forward ml-1"></i> الانتقال إلى المستوى ${nextStageNum}</button>` : `<button type="button" onclick="openSummaryScreen()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition"><i class="fa-solid fa-award ml-1"></i> عرض التقرير النهائي</button>`}
                             <button type="button" onclick="openStagePlay(${m.num})" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition">مراجعة نتيجة المستوى</button>
-                            `<button type="button" onclick="restartStage(${m.num})" class="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-extrabold transition">إعادة محاولة المستوى</button>` 
+                            ${gameState.retryEnabled ? `<button type="button" onclick="restartStage(${m.num})" class="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-extrabold transition">إعادة محاولة المستوى</button>` : ""}
                         </div>
                     `;
                 } else {
@@ -2654,7 +2653,10 @@
 
         function restartStage(stageNum) {
             const s = loadTeacherPlatformSettings();
-        
+            if (!s.retryEnabled) {
+                showToastMessage("إعادة المحاولة للمرحلة المكتملة غير مفعلة من قِبل المعلم.", "warn");
+                return;
+            }
             gameState.stages[stageNum] = {
                 completed: false,
                 passed: false,
