@@ -2670,6 +2670,35 @@
             openStagePlay(stageNum);
         }
 
+        function restartFullAdventure() {
+  const ok = confirm("هل أنتِ متأكدة من بدء المغامرة من جديد؟ سيتم تصفير جميع المراحل والنجوم والشارات المحفوظة.");
+  if (!ok) return;
+
+  const key = typeof getStudentProgressKey === "function" ? getStudentProgressKey() : "";
+  if (key && typeof loadStudentProgressMap === "function") {
+    try {
+      const map = loadStudentProgressMap();
+      delete map[key];
+      localStorage.setItem(STORAGE_KEYS.STUDENT_PROGRESS_MAP, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  gameState.stages = {};
+  gameState.stars = 0;
+  gameState.xp = 0;
+  gameState.badgesUnlocked = [];
+  gameState.activeTeamIndex = 0;
+
+  if (typeof saveCurrentStudentProgress === "function") {
+    saveCurrentStudentProgress();
+  }
+  if (typeof renderStagesGrid === "function") {
+    renderStagesGrid();
+  }
+  if (typeof showToastMessage === "function") {
+    showToastMessage("تم بدء المغامرة من جديد بنجاح.", "success");
+  }
+}
         function renderStagePlayContent(qs, st) {
             const card = document.getElementById("stagePlayCard");
             if (!card) return;
